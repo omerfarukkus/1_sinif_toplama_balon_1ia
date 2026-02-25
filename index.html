@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Matematik Defteri: Balon Toplama</title>
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+--grid-color: #e0eafc;
+--line-color: #ffcccc;
+--text-color: #2c3e50;
+--success: #27ae60;
+--error: #e74c3c;
+}
+
+* {
+box-sizing: border-box;
+user-select: none;
+-webkit-tap-highlight-color: transparent;
+touch-action: manipulation;
+}
+
+body {
+margin: 0;
+padding: 0;
+font-family: 'Quicksand', sans-serif;
+background-color: #fdfdfd;
+background-image: 
+linear-gradient(var(--grid-color) 1px, transparent 1px),
+linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+background-size: 30px 30px;
+height: 100vh;
+overflow: hidden;
+display: flex;
+flex-direction: column;
+color: var(--text-color);
+}
+
+/* Kenar Kırmızı Çizgi (Defter Efekti) - Mobil için 20px, Masaüstü için 40px */
+body::before {
+content: '';
+position: fixed;
+left: 30px;
+top: 0;
+bottom: 0;
+width: 2px;
+background-color: var(--line-color);
+z-index: 0;
+}
+
+#game-container {
+position: relative;
+flex: 1;
+width: 100%;
+max-width: 600px;
+margin: 0 auto;
+z-index: 1;
+display: flex;
+flex-direction: column;
+}
+
+/* Üst Bilgi Paneli */
+header {
+padding: 15px 10px;
+text-align: center;
+background: rgba(255, 255, 255, 0.9);
+border-bottom: 2px solid #ddd;
+box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+}
+
+.stats {
+display: flex;
+justify-content: space-around;
+align-items: center;
+font-weight: 700;
+font-size: 1rem;
+margin-bottom: 5px;
+}
+
+.question-area {
+font-size: 2.5rem;
+font-weight: 700;
+margin: 5px 0;
+color: #2980b9;
+text-shadow: 2px 2px 0px #fff;
+}
+
+/* Canlar */
+.lives {
+color: var(--error);
+font-size: 1.2rem;
+letter-spacing: 2px;
+}
+
+/* Oyun Alanı (Balonlar) */
+#play-area {
+position: relative;
+flex: 1;
+overflow: hidden;
+width: 100%;
+touch-action: none;
+}
+
+.balloon {
+position: absolute;
+width: 75px;
+height: 95px;
+cursor: pointer;
+display: flex;
+justify-content: center;
+align-items: center;
+bottom: -150px;
+z-index: 5;
+}
+
+.balloon-svg {
+position: absolute;
+width: 100%;
+height: 100%;
+z-index: -1;
+filter: drop-shadow(2px 4px 5px rgba(0,0,0,0.15));
+}
+
+.balloon-text {
+color: white;
+font-size: 1.6rem;
+font-weight: 700;
+pointer-events: none;
+text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+}
+
+/* Geri Bildirim (+10 / -5) */
+.feedback {
+position: absolute;
+font-size: 2.2rem;
+font-weight: 800;
+pointer-events: none;
+animation: floatUp 0.8s ease-out forwards;
+z-index: 20;
+text-shadow: 0 0 10px white;
+}
+
+@keyframes floatUp {
+0% { opacity: 1; transform: translate(-50%, 0); }
+100% { opacity: 0; transform: translate(-50%, -80px); }
+}
+
+/* Animasyon: Balon Yükselme */
+@keyframes floatBalloon {
+0% { transform: translateY(0); }
+100% { transform: translateY(-130vh); }
+}
+
+/* Ekranlar (Başlangıç/Bitiş) */
+.overlay {
+position: fixed;
+top: 0; left: 0; right: 0; bottom: 0;
+background: rgba(255, 255, 255, 0.98);
+display: flex;
+flex-direction: column;
+justify-content: center;
+align-items: center;
+z-index: 100;
+text-align: center;
+padding: 30px;
+}
+
+.overlay h2 { font-size: 1.8rem; margin-bottom: 15px; color: #2c3e50; }
+.overlay p { font-size: 1rem; max-width: 90%; line-height: 1.6; color: #555; }
+
+.btn {
+background: #3498db;
+color: white;
+border: none;
+padding: 12px 35px;
+font-size: 1.2rem;
+font-family: 'Quicksand', sans-serif;
+font-weight: 700;
+border-radius: 50px;
+cursor: pointer;
+box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
+margin-top: 25px;
+transition: all 0.2s;
+}
+
+.btn:active { transform: scale(0.9); }
+
+.stars {
+font-size: 3.5rem;
+color: #f1c40f;
+margin: 15px 0;
+filter: drop-shadow(0 2px 5px rgba(0,0,0,0.1));
+}
+
+.hidden { display: none; }
+
+/* Mobil Responsive Ayarlar */
+@media (max-width: 480px) {
+.question-area { font-size: 2.2rem; }
+.balloon { width: 65px; height: 85px; }
+.balloon-text { font-size: 1.4rem; }
+.stats { font-size: 0.9rem; }
+body::before { left: 20px; }
+}
+</style>
+</head>
+<body>
+
+<div id="game-container">
+<header>
+<div class="stats">
+<div>Puan: <span id="score">0</span></div>
+<div>Soru: <span id="q-count">1/15</span></div>
+<div class="lives" id="lives">❤️❤️❤️❤️</div>
+</div>
+<div class="question-area" id="question">? + ? = ?</div>
+</header>
+
+<div id="play-area">
+<!-- Balonlar buraya gelecek -->
+</div>
+</div>
+
+<!-- Giriş Ekranı -->
+<div id="start-screen" class="overlay">
+<h2>🎈 Balon Toplama</h2>
+<p><b>Kurallar:</b><br>
+Soruya doğru cevabı veren balonu bul!<br>
+✅ Doğru: <b>+10 Puan</b><br>
+❌ Yanlış: <b>-5 Puan</b> ve <b>1 Can</b> gider.<br>
+Toplam 15 soruda kaç puan toplayacaksın?</p>
+<button class="btn" onclick="startGame()">OYUNA BAŞLA</button>
+</div>
+
+<!-- Bitiş Ekranı -->
+<div id="end-screen" class="overlay hidden">
+<h2 id="end-title">Oyun Bitti!</h2>
+<div class="stars" id="end-stars"></div>
+<p id="end-score-text">Toplam Puanın: 0</p>
+<p id="end-correct-text" style="font-size: 0.9rem; margin-top: 5px;"></p>
+<button class="btn" onclick="location.reload()">TEKRAR OYNA</button>
+</div>
+
+<script>
+const COLORS = ['#FF5252', '#FF4081', '#7C4DFF', '#448AFF', '#00BCD4', '#4CAF50', '#FFC107', '#FF9800'];
+let score = 0;
+let currentQuestionIndex = 1;
+let lives = 4;
+let correctCount = 0;
+let currentCorrectAnswer = 0;
+let isGameOver = false;
+
+const playArea = document.getElementById('play-area');
+const questionEl = document.getElementById('question');
+const scoreEl = document.getElementById('score');
+const qCountEl = document.getElementById('q-count');
+const livesEl = document.getElementById('lives');
+const endScreen = document.getElementById('end-screen');
+const startScreen = document.getElementById('start-screen');
+
+function startGame() {
+startScreen.classList.add('hidden');
+nextQuestion();
+}
+
+function generateQuestion() {
+// 1. Sınıf seviyesi: Sayılar 1-10 arası, toplam max 20
+const a = Math.floor(Math.random() * 9) + 1;
+const b = Math.floor(Math.random() * 9) + 1;
+currentCorrectAnswer = a + b;
+questionEl.textContent = `${a} + ${b} = ?`;
+}
+
+function createBalloon(value, isCorrect, index) {
+const balloon = document.createElement('div');
+balloon.className = 'balloon';
+
+// Bölgesel rastgele yatay pozisyon (Balonların üst üste gelmemesi için)
+const areaWidth = playArea.offsetWidth;
+const regionWidth = areaWidth / 3;
+const padding = 10;
+const xPos = (index * regionWidth) + (Math.random() * (regionWidth - 75 - padding)) + padding;
+
+balloon.style.left = `${xPos}px`;
+
+const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+
+balloon.innerHTML = `
+<svg class="balloon-svg" viewBox="0 0 100 120">
+<path d="M50,0 C80,0 100,20 100,50 C100,80 80,100 50,100 C20,100 0,80 0,50 C0,20 20,0 50,0 Z" fill="${color}" />
+<path d="M48,100 L52,100 L50,110 Z" fill="${color}" />
+<path d="M50,110 Q55,120 50,130" stroke="#999" fill="none" stroke-width="2" />
+</svg>
+<div class="balloon-text">${value}</div>
+`;
+
+// Yavaş süzülme (8-13 saniye)
+const duration = 8 + Math.random() * 5;
+balloon.style.animation = `floatBalloon ${duration}s linear infinite`;
+
+// Hem dokunma hem tıklama desteği
+balloon.addEventListener('click', (e) => handleBalloonClick(e, isCorrect));
+
+playArea.appendChild(balloon);
+}
+
+function handleBalloonClick(e, isCorrect) {
+if (isGameOver) return;
+e.stopPropagation();
+
+const rect = e.currentTarget.getBoundingClientRect();
+const feedback = document.createElement('div');
+feedback.className = 'feedback';
+feedback.style.left = `${rect.left + rect.width / 2}px`;
+feedback.style.top = `${rect.top}px`;
+
+if (isCorrect) {
+score += 10;
+correctCount++;
+feedback.textContent = '+10';
+feedback.style.color = '#27ae60';
+
+// Doğru yapıldığında sonraki soruya geç
+if (currentQuestionIndex >= 15) {
+setTimeout(() => endGame("Tebrikler!"), 500);
+} else {
+currentQuestionIndex++;
+nextQuestion();
+}
+} else {
+score = Math.max(0, score - 5);
+lives--;
+feedback.textContent = '-5';
+feedback.style.color = '#e74c3c';
+updateLivesDisplay();
+
+if (lives <= 0) {
+setTimeout(() => endGame("Hakkın Bitti!"), 500);
+} else {
+// Yanlışta yeni balonlar gelsin (soru aynı kalabilir ama istenen döngü devamı olduğu için yeni set üretelim)
+nextQuestion(); 
+}
+}
+
+document.body.appendChild(feedback);
+setTimeout(() => feedback.remove(), 800);
+scoreEl.textContent = score;
+}
+
+function updateLivesDisplay() {
+livesEl.textContent = '❤️'.repeat(lives);
+}
+
+function nextQuestion() {
+playArea.innerHTML = '';
+if (currentQuestionIndex > 15 || lives <= 0) return;
+
+qCountEl.textContent = `${currentQuestionIndex}/15`;
+generateQuestion();
+
+let answers = [currentCorrectAnswer];
+while (answers.length < 3) {
+let wrong = currentCorrectAnswer + (Math.floor(Math.random() * 4) + 1) * (Math.random() > 0.5 ? 1 : -1);
+if (wrong > 0 && !answers.includes(wrong)) {
+answers.push(wrong);
+}
+}
+
+answers.sort(() => Math.random() - 0.5);
+answers.forEach((val, i) => createBalloon(val, val === currentCorrectAnswer, i));
+}
+
+function endGame(title) {
+isGameOver = true;
+playArea.innerHTML = '';
+endScreen.classList.remove('hidden');
+document.getElementById('end-title').textContent = title;
+document.getElementById('end-score-text').textContent = `Toplam Puanın: ${score}`;
+document.getElementById('end-correct-text').textContent = `${correctCount} doğru cevap verdin.`;
+
+let stars = "";
+if (correctCount >= 14) stars = "⭐⭐⭐";
+else if (correctCount >= 10) stars = "⭐⭐";
+else if (correctCount >= 5) stars = "⭐";
+else stars = "🎈";
+
+document.getElementById('end-stars').textContent = stars;
+}
+</script>
+
+</body>
+</html>
